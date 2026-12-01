@@ -1,24 +1,30 @@
 # DroidForge Image AI
 
-An Android Studio project for an offline prompt-to-vector illustration app.
+Android Studio project for an offline-first image creation app.
 
-## First MVP includes
+## Implemented in the current MVP
 - Kotlin + Jetpack Compose Android interface.
-- Offline local keyword-based prompt classification.
-- SVG scenes for landscapes, flowers, cities, and robots.
+- Offline local SVG illustration renderer (landscape, flower, city, robot scene templates).
 - In-app SVG preview.
-- Save SVG through Android's document picker.
-- No network permission is requested.
+- Export SVG, PNG, and WebP using AndroidSVG rasterization.
+- User-initiated Qwen2.5-Coder-1.5B-Instruct Q4_K_M GGUF download with Android DownloadManager and progress display.
+- Model is stored in the app-specific external files directory; no storage permission is needed.
+- GitHub Actions workflow builds a debug APK and uploads it as an artifact.
 
-## Important limitations
-This is an early functional vector-art MVP, **not yet a neural image-generation model**. Qwen2.5-Coder inference, automatic model download/management, genuine free-form prompt-to-SVG generation, PNG/WebP export, and diffusion-based photorealistic generation are not implemented yet.
+## Important current limitations
+The Qwen GGUF **download manager is implemented, but native llama.cpp inference is not yet integrated**. Downloading the model does not yet enable AI-generated SVG. Current generation still uses deterministic local SVG templates and keyword matching. Diffusion-based photorealistic image generation is not implemented.
+
+The selected Qwen model file is approximately 1.12 GB. First download requires internet; after download, the model file remains on the device. Model source: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF
 
 ## Build
-The repository includes Gradle wrapper properties but not the wrapper JAR. On a machine with Gradle installed, run:
+Open this repository in Android Studio and sync Gradle, or run:
 ```bash
 gradle wrapper --gradle-version 8.9
-gradle assembleDebug
+./gradlew assembleDebug
 ```
 Requires Android SDK platform 35 and JDK 17+.
+
+## CI
+Pushes to `main` trigger `.github/workflows/android.yml`. The workflow generates the Gradle wrapper, builds `app-debug.apk`, and uploads it as a GitHub Actions artifact.
 
 Application ID: `com.droidforge.imageai`
