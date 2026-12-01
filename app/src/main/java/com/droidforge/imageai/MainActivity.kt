@@ -3,6 +3,9 @@ package com.droidforge.imageai
 import android.net.Uri
 import android.app.DownloadManager
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -40,6 +43,9 @@ private fun ImageAiScreen() {
  var modelProgress by remember { mutableIntStateOf(0) }
  var modelDownloaded by remember { mutableStateOf(ModelManager.isDownloaded(context)) }
  var modelDownloading by remember { mutableStateOf(false) }
+ var modelLoaded by remember { mutableStateOf(false) }
+ var modelLoading by remember { mutableStateOf(false) }
+ val scope = rememberCoroutineScope()
 
  LaunchedEffect(downloadId) {
   if (downloadId != 0L) {
@@ -105,7 +111,22 @@ private fun ImageAiScreen() {
       Text("Qwen2.5-Coder-1.5B-Instruct · Q4_K_M", color = Color.White)
       Text("Model size: প্রায় 1.12 GB", color = Color.LightGray)
       when {
-       modelDownloaded -> Text("Model file ফোনে আছে। Inference runtime এখনো যুক্ত করা হয়নি।", color = Color(0xFF9BE0B0))
+       modelDownloaded && modelLoaded -> Text("Qwen model loaded · Offline AI ready", color = Color(0xFF9BE0B0))
+      modelDownloaded && modelLoading -> {
+       LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+       Text("ফোনের RAM-এ Qwen model লোড হচ্ছে…", color = Color.LightGray)
+      }
+      modelDownloaded -> Button(onClick = {
+       modelLoading = true
+       scope.launch(Dispatchers.IO) {
+        val result = runCatching { NativeLlama.loadModel(ModelManager.modelFile(context).absolutePath) }
+        withContext(Dispatchers.Main) {
+         modelLoading = false
+         modelLoaded = result.getOrDefault(false)
+         status = if (modelLoaded) "Qwen offline inference engine চালু হয়েছে" else "Model load ব্যর্থ: RAM/ফাইল/Native build পরীক্ষা করুন"
+        }
+       }
+      }, modifier = Modifier.fillMaxWidth()) { Text("Load AI Model") }
        modelDownloading -> {
         LinearProgressIndicator(progress = { modelProgress / 100f }, modifier = Modifier.fillMaxWidth())
         Text("Downloading: $modelProgress%", color = Color.LightGray)
@@ -135,11 +156,26 @@ private fun ImageAiScreen() {
       }
       Button(onClick = {
        if (prompt.isBlank()) status = "আগে ছবির বর্ণনা লিখুন"
-       else {
+       else if (modelLoaded) {
+        status = "Qwen AI SVG তৈরি করছে…"
+        val request = "Style: $style. Description: $prompt"
+        scope.launch(Dispatchers.IO) {
+         val result = runCatching { NativeLlama.generateSvg(request) }
+         withContext(Dispatchers.Main) {
+          val generated = result.getOrDefault("")
+          if (generated.startsWith("<svg") && generated.contains("</svg>")) {
+           svg = generated
+           status = "Qwen offline AI দিয়ে SVG তৈরি হয়েছে"
+          } else {
+           status = "AI output valid SVG নয়; আবার চেষ্টা করুন অথবা template mode ব্যবহার করুন"
+          }
+         }
+        }
+       } else {
         svg = OfflineVectorEngine.generate(prompt, style)
-        status = "অফলাইনে SVG illustration তৈরি হয়েছে"
+        status = "Template mode: offline vector illustration তৈরি হয়েছে (AI model load করা নেই)"
        }
-      }, modifier = Modifier.fillMaxWidth()) { Text("✦ Generate Image") }
+      }, modifier = Modifier.fillMaxWidth()) { Text(if (modelLoaded) "✦ Generate with Qwen AI" else "✦ Generate Vector") }
      }
     }
     Text("PREVIEW", color = Color(0xFF9B8CFF))
@@ -170,7 +206,7 @@ private fun ImageAiScreen() {
     OutlinedButton(onClick = { svg = null; status = "Preview মুছে ফেলা হয়েছে" }, enabled = svg != null) { Text("Clear Preview") }
     Text(status, color = Color(0xFFB9B6D2))
     Text(
-     "এই সংস্করণে offline vector rendering এবং PNG/SVG/WebP export আছে। Qwen GGUF model download যোগ হয়েছে, কিন্তু native inference runtime এখনো যুক্ত হয়নি; তাই model download করলেই AI generation চালু হবে না। Diffusion photorealistic engine-ও এখনো নেই.",
+     "Qwen model loaded থাকলে llama.cpp native engine দিয়ে SVG code generation চেষ্টা করে। Model download করলেই হবে না—প্রথমে Load AI Model চাপুন। Model ছাড়া Generate Vector template mode ব্যবহার করে। এটি diffusion/photo-realistic generator নয়; Qwen একটি code model, তাই ফলাফল vector SVG.",
      color = Color.Gray, style = MaterialTheme.typography.bodySmall
     )
    }
