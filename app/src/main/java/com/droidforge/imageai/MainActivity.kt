@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -102,9 +104,18 @@ private fun ImageAiScreen() {
     Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp)
    ) {
-    Text("DroidForge", color = Color(0xFF9B8CFF), style = MaterialTheme.typography.titleMedium)
-    Text("IMAGE AI", color = Color.White, style = MaterialTheme.typography.headlineLarge)
-    Text("Offline vector image studio", color = Color.LightGray)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+     Image(
+      painter = painterResource(id = R.drawable.ic_droidforge_logo),
+      contentDescription = "DroidForge Image AI logo",
+      modifier = Modifier.size(64.dp)
+     )
+     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text("DROIDFORGE", color = Color(0xFFB7AEFF), style = MaterialTheme.typography.titleMedium)
+      Text("IMAGE AI", color = Color.White, style = MaterialTheme.typography.headlineLarge)
+      Text("Offline creative studio", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+     }
+    }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171A28))) {
      Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Text("OFFLINE AI MODEL", color = Color(0xFF9B8CFF), style = MaterialTheme.typography.labelLarge)
