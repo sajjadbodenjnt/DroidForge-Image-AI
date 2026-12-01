@@ -19,6 +19,7 @@ object ModelManager {
         modelFile(context).let { it.exists() && it.length() > 100_000_000L }
 
     fun startDownload(context: Context): Long {
+        File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "models").mkdirs()
         val request = DownloadManager.Request(Uri.parse(MODEL_URL))
             .setTitle("Qwen2.5-Coder 1.5B")
             .setDescription("Downloading offline coding model ($MODEL_SIZE_LABEL)")
