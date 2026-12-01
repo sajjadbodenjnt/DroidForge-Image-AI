@@ -34,15 +34,25 @@ private fun ImageAiScreen() {
  var svg by remember { mutableStateOf<String?>(null) }
  var status by remember { mutableStateOf("আপনার বর্ণনা লিখে Generate চাপুন") }
  val context = LocalContext.current
- val saveLauncher = rememberLauncherForActivityResult(
+ val svgSaveLauncher = rememberLauncherForActivityResult(
   ActivityResultContracts.CreateDocument("image/svg+xml")
  ) { uri: Uri? ->
-  if (uri != null && svg != null) {
-   runCatching {
-    context.contentResolver.openOutputStream(uri)?.use { it.write(svg!!.toByteArray()) }
-     ?: error("ফাইল লেখা যায়নি")
-    status = "SVG সফলভাবে সংরক্ষণ হয়েছে"
-   }.onFailure { status = "সংরক্ষণ ব্যর্থ: " + it.message }
+  if (uri != null && svg != null) saveFile(context, uri, statusSetter = { status = it }) {
+   it.write(svg!!.toByteArray())
+  }
+ }
+ val pngSaveLauncher = rememberLauncherForActivityResult(
+  ActivityResultContracts.CreateDocument("image/png")
+ ) { uri: Uri? ->
+  if (uri != null && svg != null) saveFile(context, uri, statusSetter = { status = it }) {
+   ImageExporter.writePng(svg!!, it)
+  }
+ }
+ val webpSaveLauncher = rememberLauncherForActivityResult(
+  ActivityResultContracts.CreateDocument("image/webp")
+ ) { uri: Uri? ->
+  if (uri != null && svg != null) saveFile(context, uri, statusSetter = { status = it }) {
+   ImageExporter.writeWebp(svg!!, it)
   }
  }
  MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF9B8CFF))) {
@@ -95,18 +105,34 @@ private fun ImageAiScreen() {
       )
      }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-     Button(onClick = { saveLauncher.launch("droidforge-artwork.svg") }, enabled = svg != null) { Text("Save SVG") }
-     OutlinedButton(onClick = { svg = null; status = "Preview মুছে ফেলা হয়েছে" }, enabled = svg != null) { Text("Clear") }
+    Text("EXPORT", color = Color(0xFF9B8CFF))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+     Button(onClick = { svgSaveLauncher.launch("droidforge-artwork.svg") }, enabled = svg != null) { Text("SVG") }
+     OutlinedButton(onClick = { pngSaveLauncher.launch("droidforge-artwork.png") }, enabled = svg != null) { Text("PNG") }
+     OutlinedButton(onClick = { webpSaveLauncher.launch("droidforge-artwork.webp") }, enabled = svg != null) { Text("WebP") }
     }
+    OutlinedButton(onClick = { svg = null; status = "Preview মুছে ফেলা হয়েছে" }, enabled = svg != null) { Text("Clear Preview") }
     Text(status, color = Color(0xFFB9B6D2))
     Text(
-     "এটি প্রাথমিক offline SVG renderer। Qwen model inference, PNG/WebP export এবং diffusion-ভিত্তিক photorealistic generation এখনো যুক্ত হয়নি।",
+     "এটি offline vector renderer। PNG, SVG ও WebP export আছে। Qwen model inference এবং diffusion-ভিত্তিক photorealistic generation এখনো যুক্ত হয়নি।",
      color = Color.Gray, style = MaterialTheme.typography.bodySmall
     )
    }
   }
  }
+}
+
+ 
+private fun saveFile(
+ context: android.content.Context,
+ uri: Uri,
+ statusSetter: (String) -> Unit,
+ writer: (java.io.OutputStream) -> Unit
+) {
+ runCatching {
+  context.contentResolver.openOutputStream(uri)?.use(writer) ?: error("ফাইল লেখা যায়নি")
+  statusSetter("ফাইল সফলভাবে সংরক্ষণ হয়েছে")
+ }.onFailure { statusSetter("সংরক্ষণ ব্যর্থ: " + it.message) }
 }
 
 private object OfflineVectorEngine {
