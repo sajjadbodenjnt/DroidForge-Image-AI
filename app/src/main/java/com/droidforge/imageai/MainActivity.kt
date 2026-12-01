@@ -163,11 +163,11 @@ private fun ImageAiScreen() {
          val result = runCatching { NativeLlama.generateSvg(request) }
          withContext(Dispatchers.Main) {
           val generated = result.getOrDefault("")
-          if (generated.startsWith("<svg") && generated.contains("</svg>")) {
+          if (isSafeGeneratedSvg(generated)) {
            svg = generated
            status = "Qwen offline AI দিয়ে SVG তৈরি হয়েছে"
           } else {
-           status = "AI output valid SVG নয়; আবার চেষ্টা করুন অথবা template mode ব্যবহার করুন"
+           status = "AI output নিরাপদ/সঠিক SVG নয়; আবার চেষ্টা করুন অথবা template mode ব্যবহার করুন"
           }
          }
         }
@@ -284,4 +284,17 @@ private object OfflineVectorEngine {
    </svg>
   """.trimIndent()
  }
+}
+
+
+private fun isSafeGeneratedSvg(source: String): Boolean {
+ if (!source.trimStart().startsWith("<svg", ignoreCase = true)) return false
+ if (!source.contains("</svg>", ignoreCase = true)) return false
+ val blocked = listOf(
+  "<script", "<foreignObject", "javascript:", "onload=", "onclick=",
+  "onerror=", "onmouseover=", "http://", "https://", "file://"
+ )
+ val lower = source.lowercase()
+ return blocked.none { lower.contains(it.lowercase()) } &&
+  source.length in 80..500_000
 }
