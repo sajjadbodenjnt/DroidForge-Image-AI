@@ -16,7 +16,7 @@ object ModelManager {
         File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "models/$FILE_NAME")
 
     fun isDownloaded(context: Context): Boolean =
-        modelFile(context).let { it.exists() && it.length() > 100_000_000L }
+        modelFile(context).let { it.exists() && it.length() > 900_000_000L }
 
     fun startDownload(context: Context): Long {
         File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "models").mkdirs()
