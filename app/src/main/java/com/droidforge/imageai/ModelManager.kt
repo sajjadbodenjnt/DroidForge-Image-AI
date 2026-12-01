@@ -41,7 +41,7 @@ object ModelManager {
             if (!cursor.moveToFirst()) return null
             fun col(name: String) = cursor.getColumnIndex(name).let { if (it >= 0) cursor.getLong(it) else 0L }
             return Progress(
-                downloaded = col(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FU),
+                downloaded = col(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
                 total = col(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
                 status = col(DownloadManager.COLUMN_STATUS).toInt(),
                 reason = col(DownloadManager.COLUMN_REASON).toInt()
