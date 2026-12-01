@@ -9,13 +9,13 @@ android {
  ndkVersion = "27.0.12077973"
  defaultConfig {
   applicationId = "com.droidforge.imageai"
-  minSdk = 26
+  minSdk = 28
   targetSdk = 35
   versionCode = 2
   versionName = "0.2.0"
   ndk { abiFilters += listOf("arm64-v8a") }
   externalNativeBuild {
-   cmake { cppFlags += listOf("-std=c++17"); arguments += listOf("-DANDROID_STL=c++_shared") }
+   cmake { cppFlags += listOf("-std=c++17"); arguments += listOf("-DANDROID_STL=c++_shared", "-DANDROID_PLATFORM=android-28", "-DCMAKE_BUILD_TYPE=Release", "-DGGML_CPU_KLEIDIAI=ON") }
   }
  }
  buildFeatures { compose = true }
