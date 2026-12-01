@@ -1,0 +1,169 @@
+package com.droidforge.imageai
+
+import android.net.Uri
+import android.os.Bundle
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+
+class MainActivity : ComponentActivity() {
+ override fun onCreate(savedInstanceState: Bundle?) {
+  super.onCreate(savedInstanceState)
+  setContent { ImageAiScreen() }
+ }
+}
+
+@Composable
+private fun ImageAiScreen() {
+ var prompt by remember { mutableStateOf("") }
+ var style by remember { mutableStateOf("Cinematic") }
+ var svg by remember { mutableStateOf<String?>(null) }
+ var status by remember { mutableStateOf("আপনার বর্ণনা লিখে Generate চাপুন") }
+ val context = LocalContext.current
+ val saveLauncher = rememberLauncherForActivityResult(
+  ActivityResultContracts.CreateDocument("image/svg+xml")
+ ) { uri: Uri? ->
+  if (uri != null && svg != null) {
+   runCatching {
+    context.contentResolver.openOutputStream(uri)?.use { it.write(svg!!.toByteArray()) }
+     ?: error("ফাইল লেখা যায়নি")
+    status = "SVG সফলভাবে সংরক্ষণ হয়েছে"
+   }.onFailure { status = "সংরক্ষণ ব্যর্থ: " + it.message }
+  }
+ }
+ MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF9B8CFF))) {
+  Scaffold(containerColor = Color(0xFF0B0D16)) { padding ->
+   Column(
+    Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp)
+   ) {
+    Text("DroidForge", color = Color(0xFF9B8CFF), style = MaterialTheme.typography.titleMedium)
+    Text("IMAGE AI", color = Color.White, style = MaterialTheme.typography.headlineLarge)
+    Text("Offline vector image studio", color = Color.LightGray)
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171A28))) {
+     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Text("আপনি কী ছবি তৈরি করতে চান?", color = Color.White)
+      OutlinedTextField(
+       value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(),
+       minLines = 3, placeholder = { Text("যেমন: পাহাড়ের পেছনে সূর্যাস্ত, সামনে একটি ছোট ঘর...") }
+      )
+      Text("শৈলী", color = Color.LightGray)
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+       listOf("Cinematic", "Minimal", "Fantasy").forEach { item ->
+        FilterChip(selected = style == item, onClick = { style = item }, label = { Text(item) })
+       }
+      }
+      Button(onClick = {
+       if (prompt.isBlank()) status = "আগে ছবির বর্ণনা লিখুন"
+       else {
+        svg = OfflineVectorEngine.generate(prompt, style)
+        status = "অফলাইনে SVG illustration তৈরি হয়েছে"
+       }
+      }, modifier = Modifier.fillMaxWidth()) { Text("✦ Generate Image") }
+     }
+    }
+    Text("PREVIEW", color = Color(0xFF9B8CFF))
+    Card(Modifier.fillMaxWidth().height(280.dp),
+     colors = CardDefaults.cardColors(containerColor = Color(0xFF171A28))) {
+     if (svg == null) {
+      Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+       Text("আপনার তৈরি ছবি এখানে দেখা যাবে", color = Color.Gray)
+      }
+     } else {
+      AndroidView(
+       modifier = Modifier.fillMaxSize(),
+       factory = { ctx -> WebView(ctx).apply {
+        settings.javaScriptEnabled = false
+        webViewClient = WebViewClient()
+        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+       } },
+       update = { it.loadDataWithBaseURL(null, svg!!, "image/svg+xml", "UTF-8", null) }
+      )
+     }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+     Button(onClick = { saveLauncher.launch("droidforge-artwork.svg") }, enabled = svg != null) { Text("Save SVG") }
+     OutlinedButton(onClick = { svg = null; status = "Preview মুছে ফেলা হয়েছে" }, enabled = svg != null) { Text("Clear") }
+    }
+    Text(status, color = Color(0xFFB9B6D2))
+    Text(
+     "এটি প্রাথমিক offline SVG renderer। Qwen model inference, PNG/WebP export এবং diffusion-ভিত্তিক photorealistic generation এখনো যুক্ত হয়নি।",
+     color = Color.Gray, style = MaterialTheme.typography.bodySmall
+    )
+   }
+  }
+ }
+}
+
+private object OfflineVectorEngine {
+ fun generate(prompt: String, style: String): String {
+  val p = prompt.lowercase()
+  val night = p.contains("night") || p.contains("রাত") || p.contains("চাঁদ")
+  val flower = p.contains("flower") || p.contains("ফুল") || p.contains("গোলাপ")
+  val city = p.contains("city") || p.contains("শহর") || p.contains("building") || p.contains("বিল্ডিং")
+  val robot = p.contains("robot") || p.contains("রোবট")
+  val background = if (night) "#101735" else if (style == "Minimal") "#F2EBDD" else "#F6B978"
+  val art = when {
+   flower -> """
+    <path d="M512 850 Q490 650 520 430" stroke="#2F7953" stroke-width="25" fill="none"/>
+    <path d="M510 680 Q340 530 285 630 Q390 740 510 680Z" fill="#4E9B69"/>
+    <g transform="translate(520 380)">
+    <ellipse rx="72" ry="155" cy="-105" fill="#E84D75"/>
+    <ellipse rx="72" ry="155" cy="105" fill="#F06B8C"/>
+    <ellipse rx="155" ry="72" cx="-105" fill="#F45C82"/>
+    <ellipse rx="155" ry="72" cx="105" fill="#D93E6C"/>
+    <circle r="78" fill="#F7C64B"/></g>
+   """
+   city -> """
+    <circle cx="790" cy="210" r="92" fill="#FFD27C"/>
+    <path d="M0 820V450H150V820 M170 820V330H340V820 M365 820V500H510V820 M540 820V270H730V820 M760 820V400H900V820 M920 820V520H1024V820" fill="#33435D"/>
+    <path d="M0 820H1024V1024H0Z" fill="#202D43"/>
+   """
+   robot -> """
+    <circle cx="512" cy="420" r="270" fill="#A7B7FF" opacity=".22"/>
+    <rect x="330" y="300" width="364" height="390" rx="92" fill="#D9E2F2" stroke="#6677A8" stroke-width="18"/>
+    <rect x="385" y="390" width="255" height="145" rx="54" fill="#202D4C"/>
+    <circle cx="455" cy="460" r="24" fill="#79F4E3"/><circle cx="570" cy="460" r="24" fill="#79F4E3"/>
+    <path d="M465 590 Q512 630 560 590" fill="none" stroke="#6677A8" stroke-width="16"/>
+    <path d="M420 690V820 M605 690V820" stroke="#AAB9D6" stroke-width="70" stroke-linecap="round"/>
+   """
+   else -> """
+    <circle cx="760" cy="270" r="112" fill="#FFD27C"/>
+    <path d="M0 650 L180 380 330 600 520 320 760 650 900 430 1024 590 V1024 H0Z" fill="#6B718C"/>
+    <path d="M0 720 L240 500 420 710 660 460 1024 740 V1024 H0Z" fill="#384D63"/>
+    <path d="M0 790 Q250 650 500 790 T1024 760 V1024 H0Z" fill="#244E4A"/>
+    <path d="M0 870 Q250 760 520 870 T1024 850 V1024 H0Z" fill="#173C39"/>
+   """
+  }
+  val title = prompt.take(60).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+  val stars = if (night) (0..24).joinToString("") { i ->
+   val x = 90 + (i * 137 % 840)
+   val y = 80 + (i * 71 % 420)
+   "<circle cx=\"$x\" cy=\"$y\" r=\"3\" fill=\"white\"/>"
+  } else ""
+  val titleColor = if (night) "#FFFFFF" else "#302B3D"
+  return """
+   <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+   <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+   <stop stop-color="$background"/><stop offset="1" stop-color="#F7C98B"/></linearGradient></defs>
+   <rect width="1024" height="1024" fill="url(#sky)"/>$stars $art
+   <rect x="38" y="38" width="948" height="948" rx="34" fill="none" stroke="#FFFFFF" stroke-opacity=".5" stroke-width="3"/>
+   <text x="512" y="960" text-anchor="middle" font-family="sans-serif" font-size="26" fill="$titleColor">$title</text>
+   </svg>
+  """.trimIndent()
+ }
+}
