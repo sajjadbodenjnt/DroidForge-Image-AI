@@ -1,6 +1,8 @@
 package com.droidforge.imageai
 
 import android.net.Uri
+import android.app.DownloadManager
+import kotlinx.coroutines.delay
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -34,6 +36,39 @@ private fun ImageAiScreen() {
  var svg by remember { mutableStateOf<String?>(null) }
  var status by remember { mutableStateOf("আপনার বর্ণনা লিখে Generate চাপুন") }
  val context = LocalContext.current
+ var downloadId by remember { mutableLongStateOf(0L) }
+ var modelProgress by remember { mutableIntStateOf(0) }
+ var modelDownloaded by remember { mutableStateOf(ModelManager.isDownloaded(context)) }
+ var modelDownloading by remember { mutableStateOf(false) }
+
+ LaunchedEffect(downloadId) {
+  if (downloadId != 0L) {
+   modelDownloading = true
+   while (true) {
+    val progress = ModelManager.query(context, downloadId)
+    if (progress == null) {
+     modelDownloading = false
+     status = "ডাউনলোডের অবস্থা পাওয়া যায়নি"
+     break
+    }
+    modelProgress = progress.percent
+    when (progress.status) {
+     DownloadManager.STATUS_SUCCESSFUL -> {
+      modelDownloaded = ModelManager.isDownloaded(context)
+      modelDownloading = false
+      status = if (modelDownloaded) "Qwen model ডাউনলোড সম্পন্ন" else "Model file অসম্পূর্ণ"
+      break
+     }
+     DownloadManager.STATUS_FAILED -> {
+      modelDownloading = false
+      status = "Model download failed (code " + progress.reason + ")"
+      break
+     }
+     else -> delay(1000)
+    }
+   }
+  }
+ }
  val svgSaveLauncher = rememberLauncherForActivityResult(
   ActivityResultContracts.CreateDocument("image/svg+xml")
  ) { uri: Uri? ->
@@ -64,6 +99,27 @@ private fun ImageAiScreen() {
     Text("DroidForge", color = Color(0xFF9B8CFF), style = MaterialTheme.typography.titleMedium)
     Text("IMAGE AI", color = Color.White, style = MaterialTheme.typography.headlineLarge)
     Text("Offline vector image studio", color = Color.LightGray)
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171A28))) {
+     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text("OFFLINE AI MODEL", color = Color(0xFF9B8CFF), style = MaterialTheme.typography.labelLarge)
+      Text("Qwen2.5-Coder-1.5B-Instruct · Q4_K_M", color = Color.White)
+      Text("Model size: প্রায় 1.12 GB", color = Color.LightGray)
+      when {
+       modelDownloaded -> Text("Model file ফোনে আছে। Inference runtime এখনো যুক্ত করা হয়নি।", color = Color(0xFF9BE0B0))
+       modelDownloading -> {
+        LinearProgressIndicator(progress = { modelProgress / 100f }, modifier = Modifier.fillMaxWidth())
+        Text("Downloading: $modelProgress%", color = Color.LightGray)
+       }
+       else -> Button(onClick = {
+        runCatching {
+         downloadId = ModelManager.startDownload(context)
+         status = "Qwen model download শুরু হয়েছে"
+        }.onFailure { status = "ডাউনলোড শুরু করা যায়নি: " + it.message }
+       }, modifier = Modifier.fillMaxWidth()) { Text("Download Qwen Model") }
+      }
+      Text("প্রথমবার ডাউনলোডের জন্য ইন্টারনেট লাগবে; ফাইলটি ডাউনলোডের পরে ফোনে থাকবে।", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+     }
+    }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171A28))) {
      Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Text("আপনি কী ছবি তৈরি করতে চান?", color = Color.White)
@@ -114,7 +170,7 @@ private fun ImageAiScreen() {
     OutlinedButton(onClick = { svg = null; status = "Preview মুছে ফেলা হয়েছে" }, enabled = svg != null) { Text("Clear Preview") }
     Text(status, color = Color(0xFFB9B6D2))
     Text(
-     "এটি offline vector renderer। PNG, SVG ও WebP export আছে। Qwen model inference এবং diffusion-ভিত্তিক photorealistic generation এখনো যুক্ত হয়নি।",
+     "এই সংস্করণে offline vector rendering এবং PNG/SVG/WebP export আছে। Qwen GGUF model download যোগ হয়েছে, কিন্তু native inference runtime এখনো যুক্ত হয়নি; তাই model download করলেই AI generation চালু হবে না। Diffusion photorealistic engine-ও এখনো নেই.",
      color = Color.Gray, style = MaterialTheme.typography.bodySmall
     )
    }
